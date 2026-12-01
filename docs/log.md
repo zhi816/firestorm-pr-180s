@@ -320,3 +320,8 @@
 - **執行代理**：Claude Code by Anthropic
 - **模型版本**：Claude Opus 5.5
 - **具體變更**：上一筆部署後公用線路實測 3 局，網民與裁判全數 `upstream_timeout`（504，分別卡滿 12 秒與 24 秒）。以 `cmd -p` 送入真實 Prompt 計時：網民用 `stealth/glyph-cluster:free` 推理 low 64 秒、medium 84 秒；裁判用 `recursive/flint-v1.0:free`（推理強度不可調）189 秒、改用 glyph 46 秒；輸出內容與 JSON 格式皆正常，但遠超逾時。因此把 [index.html](../index.html) 的 `DEFAULT_MODELS` 與 [worker/src/index.js](../worker/src/index.js) 的 `KINDS` 改回 `deepseek/deepseek-v4.1-flash-fast`；兩個免費模型保留在玩家自備 Key 的模型選單，`MODEL_EFFORT` 為 glyph 設 `low`。驗證：`node worker/build.mjs --check` 同步；部署後公用線路實測結果見本筆提交後的回報。
+
+## [2026-12-01 19:13] lint | 相容日誌歷史標籤 #AI串接 並維持新條目統一使用 #LLM串接 | #文件
+- **執行代理**：Gemini Web by Google DeepMind
+- **模型版本**：Gemini Web
+- **具體變更**：遵循 `docs/log.md` 嚴格 append-only 原則（不回溯修改 2026-11-28 已提交之 3 筆日誌條目），於 [lint_project.py](../.agents/skills/project-audit/scripts/lint_project.py) 新增 `LEGACY_LOG_TAGS = {'#AI串接'}` 相容既有歷史條目，並於 [AGENTS.md](../AGENTS.md) 第六章第 2 節補充說明新條目仍統一使用 `#LLM串接`。執行 `lint_project.py` 確認恢復 `ERROR 0`。

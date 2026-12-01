@@ -47,6 +47,7 @@ LOG_TAGS = {
     '#企劃', '#狀態機', '#LLM串接', '#離線資料', '#UI介面',
     '#手機版', '#像素美術', '#新聞圖卡', '#音效', '#測試驗證', '#文件', '全域',
 }
+LEGACY_LOG_TAGS = {'#AI串接'}
 LEGACY_LOG_TYPES = {'決策', '討論', '產出', '待辦'}
 
 TODO_SCOPES = {'app', 'art', 'spec', 'test', 'rule', 'skill', 'deploy'}
@@ -338,7 +339,7 @@ def check_log():
         if action not in LOG_ACTIONS:
             err(f'{rel}: [{ts}] 動作「{action}」不在白名單 {sorted(LOG_ACTIONS)}')
         tags = tags_str.split()
-        if not tags or any(t not in LOG_TAGS for t in tags):
+        if not tags or any(t not in LOG_TAGS and t not in LEGACY_LOG_TAGS for t in tags):
             err(f'{rel}: [{ts}] 標籤「{tags_str}」含白名單外標籤（可用：{sorted(LOG_TAGS)}）')
         if '- **執行代理**：' not in blk:
             err(f'{rel}: [{ts}] 缺少「- **執行代理**：」')

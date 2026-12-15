@@ -325,3 +325,8 @@
 - **執行代理**：Gemini Web by Google DeepMind
 - **模型版本**：Gemini Web
 - **具體變更**：遵循 `docs/log.md` 嚴格 append-only 原則（不回溯修改 2026-11-28 已提交之 3 筆日誌條目），於 [lint_project.py](../.agents/skills/project-audit/scripts/lint_project.py) 新增 `LEGACY_LOG_TAGS = {'#AI串接'}` 相容既有歷史條目，並於 [AGENTS.md](../AGENTS.md) 第六章第 2 節補充說明新條目仍統一使用 `#LLM串接`。執行 `lint_project.py` 確認恢復 `ERROR 0`。
+
+## [2026-12-16 00:52] design | 介面 v2：電腦版像素作業系統視窗與手機 App 版面，重整操作流程與動畫 | #UI介面
+- **執行代理**：Claude Code by Anthropic
+- **模型版本**：Claude Opus 5.5
+- **具體變更**：依使用者要求重整 [index.html](../index.html) 介面（遊戲資料、計分、AI 串接與繪圖邏輯不變）。電腦版（寬 >= 1024 且高 >= 600）改為虛構像素作業系統：「炎上大作戰.exe」視窗固定 1280×760 並以 CSS `zoom` 等比縮放，含可用的最小化／最大化／關閉、選單列、狀態列提示、工作列（開始選單、工作按鈕倒數、時鐘）與 3 個桌面彩蛋圖示；視窗內為 HUD（角色、三條數值、四步進度、倒數狀態）＋依階段切換的格線，主要按鈕固定在右下行動區；寫稿頁必答題常駐在聲明稿旁。手機改為 App 版面：底部固定行動按鈕＋四步進度分頁，寫稿順序為預覽、必答題、聲明稿、指令，打字時發布鈕跟在輸入框下方。新增回看模式、說明與設定對話框（開啟時暫停倒數）、少於 20 字或空白發布前確認、小幫手覆蓋前確認、Ctrl / Cmd + Enter 發布、封面直播預覽、抽事件輪盤、逐題蓋章、結局印章、扣粉飄字。設計原則參照 Anthropic 官方 `frontend-design` Skill（只讀取比對，未安裝）。同步更新 [AGENTS.md](../AGENTS.md) 紅線第 6 條、[DESIGN.md](../DESIGN.md) 第三章與否決紀錄、[美術設計規格書.md](art/美術設計規格書.md) 第五、九章、[實作規格書.md](dev/實作規格書.md) 第六章、[game-build-pipeline](../.agents/skills/game-build-pipeline/SKILL.md) 與 [README.md](../README.md)。驗證：瀏覽器實測電腦 1440×860 與手機 375×812 全流程（含撤回、回看、視窗按鈕、開始選單、對話框）；7 種尺寸（1024×640、1280×720、1360×900、1920×1080、390×844、768×1024、844×390）無執行錯誤、無橫向溢出、互動元件不出界；以瀏覽器量測內嵌 Cubic 11 子集，畫面上像素字型文字無缺字；`lint_project.py` ERROR 0。另：實測時公用 AI 線路兩支請求皆回 502，遊戲自動改走離線判讀，與本次改版無關。

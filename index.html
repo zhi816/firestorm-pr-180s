@@ -974,11 +974,11 @@ dialog[open]{animation:dlg-in .18s steps(3) both}
   <form method="dialog" class="wd">
     <div class="wd-bar"><span>設定</span><button class="wd-x" value="cancel" aria-label="關閉"><i></i></button></div>
     <div class="wd-body">
-      <label>Command Code API Key（選填，只存在這台裝置的瀏覽器）
+      <label>AI 金鑰：Google Gemini（AIza 開頭）或 Command Code（選填，只存在這台裝置的瀏覽器）
         <input type="password" id="setKey" autocomplete="off" placeholder="留空＝使用公用 AI 線路"></label>
       <label>模型（只套用於自己的 Key）<select id="setModel"></select></label>
       <label class="chk"><input type="checkbox" id="setSound"> 開啟背景音樂與音效</label>
-      <p class="note">遊戲預設透過公用 AI 線路判讀，不必輸入 Key；線路忙碌或額度用完時改用這裡的 Key，再不行就走離線模式。Key 不會上傳到任何地方，只用來從這個網頁直接呼叫 Command Code。公開展演時請勿在他人裝置輸入。</p>
+      <p class="note">遊戲預設透過公用 AI 線路判讀，不必輸入 Key；線路忙碌或額度用完時改用這裡的 Key，再不行就走離線模式。Key 不會上傳到任何地方，只用來從這個網頁直接呼叫 Google Gemini 或 Command Code。公開展演時請勿在他人裝置輸入。</p>
     </div>
     <div class="wd-foot">
       <button class="mini left" id="setClear" type="button">清除最佳紀錄</button>
@@ -1604,7 +1604,9 @@ const G = {
   revised:false, helperUsed:false, round:null, first:null, fans:0, flame:0, trust:0, shown:0, source:"offline"
 };
 const MODELS = [
-  {id:"auto", label:"自動預設（DeepSeek V4.1 關推理極速）"},
+  {id:"auto", label:"自動預設（Gemini 金鑰用 3.1 Flash-Lite，Command Code 金鑰用 DeepSeek V4.1）"},
+  {id:"gemini-3.1-flash-lite", label:"gemini-3.1-flash-lite（Gemini 金鑰）"},
+  {id:"gemini-3.5-flash-lite", label:"gemini-3.5-flash-lite（Gemini 金鑰）"},
   {id:"stealth/glyph-cluster:free", label:"stealth/glyph-cluster:free（免費）"},
   {id:"recursive/flint-v1.0:free", label:"recursive/flint-v1.0:free（免費）"},
   {id:"deepseek/deepseek-v4.1-flash-fast", label:"deepseek/deepseek-v4.1-flash-fast"},
@@ -1616,6 +1618,10 @@ const MODELS = [
 ];
 // 免費模型 stealth/glyph-cluster:free、recursive/flint-v1.0:free 實測單次 46~189 秒，超過逾時，只留在選單不當預設（2026-11-28）
 const DEFAULT_MODELS = {crowd:"deepseek/deepseek-v4.1-flash-fast", judge:"deepseek/deepseek-v4.1-flash-fast"};
+/* 玩家自備 Key 的供應商：Google AI Studio 金鑰以 AIza 開頭，走 Gemini 的 OpenAI 相容端點（2026-12-16，FP-003） */
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const COMMAND_CODE_URL = "https://api.commandcode.ai/provider/v1/chat/completions";
+const GEMINI_DEFAULT_MODEL = "gemini-3.1-flash-lite";
 const MODEL_EFFORT = {
   "deepseek/deepseek-v4.1-flash-fast":"off",
   "deepseek/deepseek-v4.1-flash":"off",
@@ -1623,7 +1629,9 @@ const MODEL_EFFORT = {
   "tencent/hy4-flash":"off",
   "stealth/glyph-cluster:free":"low",
   "Qwen/Qwen3.8-Flash":"low",
-  "z-ai/glm-5.3-flash":"low"
+  "z-ai/glm-5.3-flash":"low",
+  "gemini-3.1-flash-lite":"minimal",   // Gemini 3 系列無法完全關閉思考，minimal 為最低檔
+  "gemini-3.5-flash-lite":"minimal"
 };
 /* 公用 AI 線路：Cloudflare Worker 中繼伺服器（worker/，見 docs/dev/實作規格書.md 第七章），金鑰存在伺服器端，玩家免輸入。端點 /crowd、/judge、/health；留空字串＝停用 */
 const RELAY_BASE = "https://firestorm-relay.eddy08160.workers.dev";
@@ -2314,18 +2322,20 @@ const AI_KINDS = {
   crowd:{system:CROWD_PROMPT, user:(c)=>crowdPrompt(c), max_tokens:2000, temperature:.9},
   judge:{system:JUDGE_PROMPT, user:(c,crowd)=>judgePrompt(c,crowd), max_tokens:2000, temperature:.7}
 };
-/* 玩家自備 Key：從這個網頁直接呼叫 Command Code */
+/* 玩家自備 Key：從這個網頁直接呼叫 Gemini 或 Command Code（依金鑰格式判斷） */
 async function callLLM(kind, c, crowd){
   if(!settings.key) throw new Error("no-key");
   const k = AI_KINDS[kind];
-  const model = settings.model && settings.model!=="auto" ? settings.model : DEFAULT_MODELS[kind];
+  const gemini = /^AIza/.test(settings.key);
+  let model = settings.model && settings.model!=="auto" ? settings.model : null;
+  if(!model || model.startsWith("gemini-")!==gemini) model = gemini ? GEMINI_DEFAULT_MODEL : DEFAULT_MODELS[kind];
   const effort = MODEL_EFFORT[model] || null;
   const payload = {model, temperature:k.temperature, max_tokens:k.max_tokens,
     messages:[{role:"system",content:k.system},{role:"user",content:k.user(c,crowd)}]};
   if(effort) payload.reasoning_effort = effort;
   const ctrl = new AbortController(); const to = setTimeout(()=>ctrl.abort(), kind==="judge"?25000:13000);
   try{
-    const res = await fetch("https://api.commandcode.ai/provider/v1/chat/completions", {
+    const res = await fetch(gemini ? GEMINI_URL : COMMAND_CODE_URL, {
       method:"POST", signal:ctrl.signal,
       headers:{"Authorization":"Bearer "+settings.key, "Content-Type":"application/json"},
       body: JSON.stringify(payload)

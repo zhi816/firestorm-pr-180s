@@ -8,11 +8,13 @@
 // - 聲明稿上限 500 字，超過直接拒絕。
 //
 // 環境變數（Cloudflare 後台 Settings > Variables and Secrets）：
-//   COMMAND_CODE_API_KEY    必填，類型選 Secret
+//   GEMINI_API_KEY          二選一，Google AI Studio 金鑰，類型選 Secret；有設定時改走 Gemini（OpenAI 相容端點）
+//   COMMAND_CODE_API_KEY    二選一，Command Code 金鑰，類型選 Secret；未設定 GEMINI_API_KEY 時才使用
+//   UPSTREAM_URL            選填，覆蓋上游網址（預設依金鑰自動選 Gemini 或 Command Code）
 //   IP_HOURLY_LIMIT         選填，每 IP 每小時 AI 呼叫上限，預設 60（每局送審 2 次）
 //   DAILY_LIMIT             選填，全站每日 AI 呼叫上限，預設 600
-//   CROWD_MODEL             選填，網民大軍模型，預設 deepseek/deepseek-v4.1-flash-fast
-//   JUDGE_MODEL             選填，公關裁判長模型，預設 deepseek/deepseek-v4.1-flash-fast
+//   CROWD_MODEL             選填，網民大軍模型，預設 Gemini 為 gemini-3.1-flash-lite、Command Code 為 deepseek/deepseek-v4.1-flash-fast
+//   JUDGE_MODEL             選填，公關裁判長模型，預設同上
 //   MODEL                   選填，同時覆蓋兩位角色的模型（優先度低於 CROWD_MODEL / JUDGE_MODEL）
 //   CROWD_REASONING_EFFORT  選填，網民大軍推理檔位（如 off / low / omit）
 //   JUDGE_REASONING_EFFORT  選填，公關裁判長推理檔位（如 off / low / omit）
@@ -21,7 +23,16 @@
 import { DurableObject } from "cloudflare:workers";
 import { CHARACTERS, EVENTS, findTactic, CROWD_PROMPT, JUDGE_PROMPT, crowdPrompt, judgePrompt } from "./prompt-data.js";
 
-const UPSTREAM = "https://api.commandcode.ai/provider/v1/chat/completions";
+// 上游供應商：有 GEMINI_API_KEY 就走 Gemini，否則沿用 Command Code（2026-12-16 Command Code 改方案後 API 不可用，見 FP-003）
+const PROVIDERS = {
+  gemini: { url: "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions", keyVar: "GEMINI_API_KEY", model: "gemini-3.1-flash-lite" },
+  commandcode: { url: "https://api.commandcode.ai/provider/v1/chat/completions", keyVar: "COMMAND_CODE_API_KEY", model: "deepseek/deepseek-v4.1-flash-fast" }
+};
+function resolveProvider(env) {
+  const name = env.GEMINI_API_KEY ? "gemini" : "commandcode";
+  const p = PROVIDERS[name];
+  return { name, url: env.UPSTREAM_URL || p.url, key: env[p.keyVar] || "", model: p.model };
+}
 // 與 index.html 的 DEFAULT_MODELS / AI_KINDS / MODEL_EFFORT 一致；網民有創意、裁判要穩定，且支援各自覆蓋模型
 const KINDS = {
   crowd: { model: "deepseek/deepseek-v4.1-flash-fast", system: CROWD_PROMPT, user: c => crowdPrompt(c), max_tokens: 2000, temperature: 0.9, timeoutMs: 12000 },
@@ -34,7 +45,11 @@ const MODEL_EFFORT = {
   "tencent/hy4-flash": "off",
   "stealth/glyph-cluster:free": "low",
   "Qwen/Qwen3.8-Flash": "low",
-  "z-ai/glm-5.3-flash": "low"
+  "z-ai/glm-5.3-flash": "low",
+  // Gemini 3 系列無法完全關閉思考，minimal 為最低檔（https://ai.google.dev/gemini-api/docs/openai）
+  "gemini-3.1-flash-lite": "minimal",
+  "gemini-3.5-flash-lite": "minimal",
+  "gemini-3-flash-preview": "minimal"
 };
 const STATEMENT_MAX = 500;           // 與 index.html 聲明稿輸入框 maxlength 一致
 const COMMENT_MAX = 80;              // 網民留言每則上限（與前端 normalizeCrowd() 一致）
@@ -208,7 +223,7 @@ const SANITIZE = { crowd: sanitizeCrowd, judge: sanitizeJudge };
 function resolveModelConfig(env, kind) {
   const modelKey = kind === "crowd" ? "CROWD_MODEL" : "JUDGE_MODEL";
   const effortKey = kind === "crowd" ? "CROWD_REASONING_EFFORT" : "JUDGE_REASONING_EFFORT";
-  const model = (env[modelKey] || env.MODEL || KINDS[kind].model).trim();
+  const model = (env[modelKey] || env.MODEL || resolveProvider(env).model || KINDS[kind].model).trim();
   const rawEffort = env[effortKey] !== undefined ? env[effortKey] : env.REASONING_EFFORT;
   let effort = null;
   if (rawEffort !== undefined) {
@@ -230,13 +245,15 @@ async function callUpstream(env, kind, c) {
     messages: [{ role: "system", content: k.system }, { role: "user", content: k.user(c) }]
   };
   if (effort) payload.reasoning_effort = effort;
-  const res = await fetch(env.UPSTREAM_URL || UPSTREAM, {
+  const prov = resolveProvider(env);
+  const res = await fetch(prov.url, {
     method: "POST",
     signal: AbortSignal.timeout(k.timeoutMs),
-    headers: { "Authorization": "Bearer " + env.COMMAND_CODE_API_KEY, "Content-Type": "application/json" },
+    headers: { "Authorization": "Bearer " + prov.key, "Content-Type": "application/json" },
     body: JSON.stringify(payload)
   });
-  if (!res.ok) return { error: "upstream_http", status: res.status, diag: { model, reasoning_effort: effort } };
+  // 回傳上游狀態碼（401/403 權限、402/429 額度），方便判斷是金鑰還是方案問題；不含上游回應內容
+  if (!res.ok) return { error: "upstream_http", status: res.status, diag: { provider: prov.name, model, reasoning_effort: effort, upstream_status: res.status } };
   const data = await res.json();
   const choice = (data && data.choices && data.choices[0]) || {};
   const msg = choice.message || {};
@@ -244,6 +261,7 @@ async function callUpstream(env, kind, c) {
   // 診斷資訊只含模型、結束原因、長度與 token 用量，不含任何模型輸出或聲明稿內容
   const u = (data && data.usage) || {};
   const diag = {
+    provider: prov.name,
     model,
     reasoning_effort: effort,
     finish_reason: choice.finish_reason || null,
@@ -264,7 +282,7 @@ async function callUpstream(env, kind, c) {
 
 /* ==================== 入口 ==================== */
 async function handleAI(kind, request, env, origin) {
-  if (!env.COMMAND_CODE_API_KEY) return json(503, { error: "not_configured" }, origin);
+  if (!resolveProvider(env).key) return json(503, { error: "not_configured" }, origin);
   const raw = await request.text();
   if (raw.length > BODY_MAX) return json(413, { error: "body_too_large" }, origin);
   let body;
@@ -295,7 +313,8 @@ export default {
     const origin = allowedOrigin(env, request.headers.get("Origin"));
 
     if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health")) {
-      return json(200, { ok: true, service: "firestorm-relay", ready: Boolean(env.COMMAND_CODE_API_KEY) }, origin);
+      const prov = resolveProvider(env);
+      return json(200, { ok: true, service: "firestorm-relay", ready: Boolean(prov.key), provider: prov.name }, origin);
     }
     const kind = url.pathname === "/crowd" ? "crowd" : url.pathname === "/judge" ? "judge" : null;
     if (!kind) return json(404, { error: "not_found" }, origin);

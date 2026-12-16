@@ -9,3 +9,4 @@
 - **依據**：[實作規格書.md](dev/實作規格書.md) 第七章公用線路應能回傳判讀 JSON；離線退回機制運作正常，遊戲仍可完整遊玩。
 - **關聯**：TD-006
 - **發現於**：docs/log.md [2026-12-16 00:52]（Claude Code by Anthropic）
+- **處理**：2026-12-16 使用者表示 Command Code 已改為不含 Provider API 的入門方案，研判為本問題原因（Command Code 文件：入門方案呼叫 API 回 403）。分支 `claude/gemini-relay` 讓 Worker 在設定 `GEMINI_API_KEY` 時改走 Gemini OpenAI 相容端點，並在 502 回應附上 `upstream_status`；待使用者設定金鑰、合併並實測後再改為 fixed。

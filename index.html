@@ -2331,15 +2331,22 @@ async function callLLM(kind, c, crowd){
   if(!model || model.startsWith("gemini-")!==gemini) model = gemini ? GEMINI_DEFAULT_MODEL : DEFAULT_MODELS[kind];
   const effort = MODEL_EFFORT[model] || null;
   const payload = {model, temperature:k.temperature, max_tokens:k.max_tokens,
+    response_format:{type:"json_object"},
     messages:[{role:"system",content:k.system},{role:"user",content:k.user(c,crowd)}]};
   if(effort) payload.reasoning_effort = effort;
   const ctrl = new AbortController(); const to = setTimeout(()=>ctrl.abort(), kind==="judge"?25000:13000);
+  const post = (body) => fetch(gemini ? GEMINI_URL : COMMAND_CODE_URL, {
+    method:"POST", signal:ctrl.signal,
+    headers:{"Authorization":"Bearer "+settings.key, "Content-Type":"application/json"},
+    body: JSON.stringify(body)
+  });
   try{
-    const res = await fetch(gemini ? GEMINI_URL : COMMAND_CODE_URL, {
-      method:"POST", signal:ctrl.signal,
-      headers:{"Authorization":"Bearer "+settings.key, "Content-Type":"application/json"},
-      body: JSON.stringify(payload)
-    });
+    let res = await post(payload);
+    if((res.status===400 || res.status===422) && payload.response_format){
+      if(res.body) res.body.cancel().catch(()=>{});
+      const {response_format, ...fallback} = payload;
+      res = await post(fallback);
+    }
     if(!res.ok) throw new Error("http-"+res.status);
     const data = await res.json();
     let raw = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "";

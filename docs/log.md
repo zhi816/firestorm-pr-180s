@@ -341,3 +341,8 @@
 - **模型版本**：Gemini Helium (XHigh)
 - **具體變更**：確認 Gemini API 金鑰與線路正常（`/health` 回 `ready:true`、`provider:"gemini"`），但 `/crowd` 未帶 `response_format` 時實測 20 次失敗 9 次（`502 upstream_bad_json`），而 `/judge` 7/7 成功。於 [worker/src/index.js](../worker/src/index.js) 加入不含內容的 `json_parse`／`sanitize` 結構診斷（`446524b`）後，確認失敗樣本 5/5 皆為 `gemini-3.1-flash-lite` 在陣列結尾漏掉 `]`（`quote_count:14`、`err_pos === content_chars - 1`、`char_at:"brace"`、`char_prev:"control"`、`char_next:"eof"`），不需更換模型。遂於 [worker/src/index.js](../worker/src/index.js)（`0b08494`）與 [index.html](../index.html) 自備 Key 路徑補上 `response_format: { type: "json_object" }`（若上游回 400／422 自動移除參數重試一次）。部署後實測 `/crowd` **16/16 成功**（平均 1.92 秒，涵蓋全部 10 則事件）、`/judge` **5/5 成功**（平均 1.67 秒），皆無觸發退回重試。同步將 [docs/issues.md](issues.md) 之 `FP-003` 改為 `fixed`，並更新 [實作規格書.md](dev/實作規格書.md) 第四章第 6 節與 [docs/todo.md](todo.md) 之 `TD-015` 進度（待使用者確認是否刪除）。
 
+## [2026-12-24 02:24] update | 刪除已結案待辦 TD-015 並歸檔 FP-003 | #LLM串接
+- **執行代理**：Antigravity by Google DeepMind
+- **模型版本**：Gemini Helium (XHigh)
+- **具體變更**：經使用者確認後，以 `archive_issues.py` 將 `FP-003` 歸檔至 [docs/issues/closed/worker/src/index.js.md](issues/closed/worker/src/index.js.md)（`5456c65`），自 [docs/todo.md](todo.md) 刪除 `TD-015`（Gemini `response_format: { type: "json_object" }` 已實測通過並上線，不再另測舊 Command Code 模型），並將 [中繼伺服器部署說明.md](dev/中繼伺服器部署說明.md) 中的 `FP-003` 連結更新至歸檔路徑。
+

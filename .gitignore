@@ -12,3 +12,7 @@ __pycache__/
 # Cloudflare Worker 本機建置與暫存
 worker/.wrangler/
 worker/node_modules/
+
+# 期末簡報與介紹影片等大型成品（影片與 Office 暫存檔不進版控，簡報置於獨立分支）
+deliverables/*.mp4
+deliverables/~$*

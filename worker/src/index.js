@@ -290,18 +290,28 @@ async function callUpstream(env, kind, c) {
     model,
     temperature: k.temperature,
     max_tokens: k.max_tokens,
+    response_format: { type: "json_object" },
     messages: [{ role: "system", content: k.system }, { role: "user", content: k.user(c) }]
   };
   if (effort) payload.reasoning_effort = effort;
   const prov = resolveProvider(env);
-  const res = await fetch(prov.url, {
+  let rf = "json_object";
+  const post = (body) => fetch(prov.url, {
     method: "POST",
     signal: AbortSignal.timeout(k.timeoutMs),
     headers: { "Authorization": "Bearer " + prov.key, "Content-Type": "application/json" },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(body)
   });
+  let res = await post(payload);
+  // 若上游模型不支援 response_format（回 400/422），拿掉該欄位重試一次（見 TD-015）
+  if ((res.status === 400 || res.status === 422) && payload.response_format) {
+    if (res.body) res.body.cancel().catch(() => {});
+    const { response_format, ...fallbackPayload } = payload;
+    rf = "fallback_none";
+    res = await post(fallbackPayload);
+  }
   // 回傳上游狀態碼（401/403 權限、402/429 額度），方便判斷是金鑰還是方案問題；不含上游回應內容
-  if (!res.ok) return { error: "upstream_http", status: res.status, diag: { provider: prov.name, model, reasoning_effort: effort, upstream_status: res.status } };
+  if (!res.ok) return { error: "upstream_http", status: res.status, diag: { v: 3, rf, provider: prov.name, model, reasoning_effort: effort, upstream_status: res.status } };
   const data = await res.json();
   const choice = (data && data.choices && data.choices[0]) || {};
   const msg = choice.message || {};
@@ -309,7 +319,8 @@ async function callUpstream(env, kind, c) {
   // 診斷資訊只含模型、結束原因、長度與 token 用量，不含任何模型輸出或聲明稿內容
   const u = (data && data.usage) || {};
   const diag = {
-    v: 2,
+    v: 3,
+    rf,
     provider: prov.name,
     model,
     reasoning_effort: effort,

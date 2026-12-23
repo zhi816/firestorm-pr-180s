@@ -235,6 +235,54 @@ function resolveModelConfig(env, kind) {
   return { model, effort };
 }
 
+function charClass(ch) {
+  if (!ch) return "eof";
+  if (ch === '"') return "quote";
+  if (ch === "\\") return "backslash";
+  if (ch === ",") return "comma";
+  if (ch === ":") return "colon";
+  if (ch === "{" || ch === "}") return "brace";
+  if (ch === "[" || ch === "]") return "bracket";
+  if (ch.charCodeAt(0) < 0x20) return "control";
+  if (/[\u4e00-\u9fff]/.test(ch)) return "cjk";
+  if (/[「」『』《》【】“”]/.test(ch)) return "cjk_quote";
+  if (/[A-Za-z0-9]/.test(ch)) return "alnum";
+  if (/\s/.test(ch)) return "ws";
+  return "other";
+}
+function safeKeys(obj) {
+  if (!obj || typeof obj !== "object" || Array.isArray(obj)) return [];
+  return Object.keys(obj).filter(k => /^[A-Za-z0-9_]{1,24}$/.test(k)).slice(0, 10);
+}
+function inspectJsonError(jsonStr, err) {
+  const m = String((err && err.message) || "").match(/position (\d+)/i);
+  const pos = m ? parseInt(m[1], 10) : null;
+  const out = { bad_stage: "json_parse", err_pos: pos, quote_count: (jsonStr.match(/"/g) || []).length, has_newline: /\n/.test(jsonStr), has_ctrl: /[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(jsonStr) };
+  if (pos !== null && pos >= 0 && pos <= jsonStr.length) {
+    out.char_at = charClass(jsonStr[pos]);
+    out.char_prev = charClass(jsonStr[pos - 1]);
+    out.char_next = charClass(jsonStr[pos + 1]);
+  }
+  return out;
+}
+function inspectSanitizeError(kind, parsed) {
+  const out = { bad_stage: "sanitize", top_keys: safeKeys(parsed) };
+  if (kind === "crowd" && parsed && typeof parsed === "object") {
+    const list = parsed.comments;
+    out.comments_is_array = Array.isArray(list);
+    if (Array.isArray(list)) {
+      out.comments_len = list.length;
+      out.item_types = list.slice(0, 8).map(x => (x === null ? "null" : Array.isArray(x) ? "array" : typeof x));
+      out.item_keys = [...new Set(list.slice(0, 8).flatMap(safeKeys))].slice(0, 10);
+      out.empty_count = list.slice(0, 6).filter(x => !str(typeof x === "string" ? x : String((x && x.comment) || ""), COMMENT_MAX)).length;
+    }
+  } else if (kind === "judge" && parsed && typeof parsed === "object") {
+    out.inquiries_len = Array.isArray(parsed.inquiries) ? parsed.inquiries.length : null;
+    out.has_sincerity = parsed.sincerity !== undefined;
+  }
+  return out;
+}
+
 async function callUpstream(env, kind, c) {
   const k = KINDS[kind];
   const { model, effort } = resolveModelConfig(env, kind);
@@ -261,6 +309,7 @@ async function callUpstream(env, kind, c) {
   // 診斷資訊只含模型、結束原因、長度與 token 用量，不含任何模型輸出或聲明稿內容
   const u = (data && data.usage) || {};
   const diag = {
+    v: 2,
     provider: prov.name,
     model,
     reasoning_effort: effort,
@@ -275,9 +324,9 @@ async function callUpstream(env, kind, c) {
   const m = raw.match(/\{[\s\S]*\}/);
   if (!m) return { error: "upstream_no_json", diag };
   let parsed;
-  try { parsed = JSON.parse(m[0]); } catch (e) { return { error: "upstream_bad_json", diag }; }
+  try { parsed = JSON.parse(m[0]); } catch (e) { return { error: "upstream_bad_json", diag: { ...diag, ...inspectJsonError(m[0], e) } }; }
   const result = SANITIZE[kind](parsed);
-  return result ? { result, diag } : { error: "upstream_bad_json", diag };
+  return result ? { result, diag } : { error: "upstream_bad_json", diag: { ...diag, ...inspectSanitizeError(kind, parsed) } };
 }
 
 /* ==================== 入口 ==================== */

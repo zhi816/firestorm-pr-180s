@@ -340,3 +340,8 @@
 - **執行代理**：Antigravity by Google DeepMind
 - **模型版本**：Gemini Helium (XHigh)
 - **具體變更**：依使用者指示建立獨立分支 `deliverables/final-presentation`（自 `origin/main` 分出，不更動 `main`），調整 `.gitignore` 僅排除 `deliverables/*.mp4` 與 `deliverables/~$*`，並將期末簡報 `deliverables/炎上大作戰_期末專案簡報_v2.pptx` 與 `deliverables/炎上大作戰_期末專案簡報_v2-2.pdf` 納入版控與推送至遠端，方便於 Windows 電腦檢視。介紹影片 `deliverables/炎上大作戰_介紹影片_v3.mp4`、`recordings/` 錄影素材與 `.claude/launch.json` 維持不納入版控。
+
+## [2026-12-24 16:06] update | 修訂期末簡報文字、內嵌字型並匯出 v2-3.pdf | #文件
+- **執行代理**：Antigravity by Google DeepMind
+- **模型版本**：Gemini Helium (XHigh)
+- **具體變更**：依使用者指示修訂 `deliverables/炎上大作戰_期末專案簡報_v2.pptx`（分支 `deliverables/final-presentation`）：（1）移除第 25、27、30 頁共 3 個紅色虛線提醒框，將第 1 頁填為「個人專案　曾智屏　11457088」；（2）核對 `origin/main` 與 [index.html](../index.html) 修正內容：第 5 頁補上 12/24 啟用 JSON 模式後平均 1.7～1.9 秒、第 13 頁欄位 `ghostwrite` 改為 `ghostwrite_suspect` 並區分 AI 4 種與前端 2 種紅旗、第 15 頁將「再乘角色倍率」由炎上度移回掉粉並補齊代筆疑雲「0 題閃避」與身敗名裂「亂碼」條件、第 24／25 頁同步 12/24 已啟用 `response_format` JSON 模式；（3）消除第 2、5、7、13、25、27、29 頁單字與右括號孤行換行；（4）於本機安裝官方開源字型 `Cubic 11`、`Silkscreen` 後，以 PowerPoint 將字型子集內嵌回 `v2.pptx`（含 `Cubic 11`、`Silkscreen`、`DejaVu Sans Mono`、`Noto Sans TC`）並匯出 `deliverables/炎上大作戰_期末專案簡報_v2-3.pdf`（內嵌 `Cubic_11`、`Silkscreen-Regular`、`DejaVuSansMono`；Windows PowerPoint PDF 匯出對 `NotoSansTC-VF.ttf` 以 `MicrosoftJhengHei`／`Calibri` 替代），目視確認排版無重疊與缺字。

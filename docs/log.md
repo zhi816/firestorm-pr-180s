@@ -345,3 +345,8 @@
 - **執行代理**：Antigravity by Google DeepMind
 - **模型版本**：Gemini Helium (XHigh)
 - **具體變更**：依使用者指示修訂 `deliverables/炎上大作戰_期末專案簡報_v2.pptx`（分支 `deliverables/final-presentation`）：（1）移除第 25、27、30 頁共 3 個紅色虛線提醒框，將第 1 頁填為「個人專案　曾智屏　11457088」；（2）核對 `origin/main` 與 [index.html](../index.html) 修正內容：第 5 頁補上 12/24 啟用 JSON 模式後平均 1.7～1.9 秒、第 13 頁欄位 `ghostwrite` 改為 `ghostwrite_suspect` 並區分 AI 4 種與前端 2 種紅旗、第 15 頁將「再乘角色倍率」由炎上度移回掉粉並補齊代筆疑雲「0 題閃避」與身敗名裂「亂碼」條件、第 24／25 頁同步 12/24 已啟用 `response_format` JSON 模式；（3）消除第 2、5、7、13、25、27、29 頁單字與右括號孤行換行；（4）於本機安裝官方開源字型 `Cubic 11`、`Silkscreen` 後，以 PowerPoint 將字型子集內嵌回 `v2.pptx`（含 `Cubic 11`、`Silkscreen`、`DejaVu Sans Mono`、`Noto Sans TC`）並匯出 `deliverables/炎上大作戰_期末專案簡報_v2-3.pdf`（內嵌 `Cubic_11`、`Silkscreen-Regular`、`DejaVuSansMono`；Windows PowerPoint PDF 匯出對 `NotoSansTC-VF.ttf` 以 `MicrosoftJhengHei`／`Calibri` 替代），目視確認排版無重疊與缺字。
+
+## [2026-12-24 16:32] update | 修正簡報第 27 頁表格、重匯 v2-4.pdf 並同步至交件資料夾 | #文件
+- **執行代理**：Antigravity by Google DeepMind
+- **模型版本**：Gemini Helium (XHigh)
+- **具體變更**：依使用者截圖回饋修正 `deliverables/炎上大作戰_期末專案簡報_v2.pptx` 第 27 頁：（1）完整移除原 `Claude Duet` 列（含遺留之 2 個黑色底框）；（2）復原表頭「用在哪裡」「我做的事」；（3）將「文案」列上移一列銜接並調整底色為 `#18224C` 以維持交錯條紋，保留乾淨兩行斷行。重新以 PowerPoint 內嵌字型存檔並匯出 `deliverables/炎上大作戰_期末專案簡報_v2-4.pdf`（目視確認第 27 頁無空框與跑版），同時覆寫同步至使用者本機交件資料夾 `炎上大作戰_期末專案簡報.pdf`／`.pptx`。
